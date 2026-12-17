@@ -6,6 +6,10 @@
 /.codex/log/
 /.codex/*.sqlite*
 
+# 本机查看 QY 研发笔记和方法论案例的软链接
+/.codex/agents/docs_rd-engineer/QY研发笔记
+/.codex/agents/docs_rd-engineer/QY方法论案例
+
 # 本地环境变量和缓存
 .env
 .env.*
