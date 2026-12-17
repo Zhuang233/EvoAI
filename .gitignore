@@ -1,0 +1,15 @@
+# Codex 本机凭据和运行记录
+/.codex/auth.json
+/.codex/history.jsonl
+/.codex/sessions/
+/.codex/archived_sessions/
+/.codex/log/
+/.codex/*.sqlite*
+
+# 本地环境变量和缓存
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.DS_Store
