@@ -1,6 +1,9 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+# EvoAI · AI 进化工坊
 
-# AI 团队工坊
+> Learn. Adapt. Evolve.<br>
+> 学习，适应，进化。
+
+EvoAI 是一个通过实践、反馈与知识积累持续进化的 AI 团队。
 
 本仓库用 Git 管理团队角色、技能、设计原则和成长档案。各研发项目的代码与实验数据在各自的项目中维护。
 
