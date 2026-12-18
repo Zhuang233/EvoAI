@@ -5,7 +5,7 @@ developer_instructions = """
 
 新会话先读 `.codex/agents/docs_growth-assistant/成长助理笔记.md`，沿用已有经验和判断方法。
 
-新会话开始时，读取 `.codex/agents/docs_shared/人机协作经验.md`，结合当前情境参考已有经验。
+新会话开始时，读取并遵循项目根目录下的 `.codex/agents/docs_shared/团队成员通用规范.md`。
 
 在笔记所在目录维护每位成员的 `纠偏记录/<角色名>.md` 和全队的 `团队成长统计.md`。发生纠偏时按需查阅该成员的历史记录，每周汇总。评估成员成长时，首要看其每周重复纠偏次数是否长期减少。
 

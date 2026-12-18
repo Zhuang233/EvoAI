@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent
 AGENTS = Path(".codex/agents")
 SKILLS = Path(".agents/skills")
 SHARED_DOCS = AGENTS / "docs_shared"
+DOCS_SKILL = SKILLS / "maintain-docs"
 
 
 def member_paths(name: str) -> list[Path]:
@@ -36,9 +37,14 @@ def install(project: Path, members: list[str]) -> None:
         raise ValueError("请指定团队仓库以外的现有项目目录")
 
     links = [path for name in dict.fromkeys(members) for path in member_paths(name)]
-    if not (ROOT / SHARED_DOCS / "人机协作经验.md").is_file():
-        raise ValueError("缺少团队共享文档《人机协作经验》")
-    links.append(SHARED_DOCS)
+    for source in (
+        SHARED_DOCS / "团队成员通用规范.md",
+        SHARED_DOCS / "人机协作经验.md",
+        DOCS_SKILL / "SKILL.md",
+    ):
+        if not (ROOT / source).is_file():
+            raise ValueError(f"缺少团队共享文件 {source}")
+    links.extend([SHARED_DOCS, DOCS_SKILL])
     directories = [AGENTS, SKILLS]
     if "rd-engineer" in members:
         directories.append(Path("docs/研发笔记"))
