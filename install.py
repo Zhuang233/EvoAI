@@ -32,12 +32,26 @@ def member_paths(name: str) -> list[Path]:
     return paths
 
 
-def install(project: Path, members: list[str]) -> None:
+def install(project: Path, members: list[str], *, all_members: bool = False) -> None:
     project = project.expanduser().resolve(strict=True)
     if not project.is_dir() or project == ROOT:
         raise ValueError("请指定团队仓库以外的现有项目目录")
 
-    links = [path for name in dict.fromkeys(members) for path in member_paths(name)]
+    if all_members:
+        if members:
+            raise ValueError("--all 不能与成员名同时使用")
+        # 只创建父目录。角色和技能目录本身是链接，成员增减无需重新安装。
+        links = [AGENTS, SKILLS]
+        directories = [path.parent for path in links]
+    else:
+        if not members:
+            raise ValueError("请指定成员名或使用 --all")
+        links = [path for name in dict.fromkeys(members) for path in member_paths(name)]
+        links.extend([SHARED_DOCS, *SHARED_SKILLS])
+        directories = [AGENTS, SKILLS]
+    if all_members or "rd-engineer" in members:
+        directories.append(Path("docs/研发笔记"))
+
     for source in (
         SHARED_DOCS / "团队成员通用规范.md",
         SHARED_DOCS / "人机协作经验.md",
@@ -46,10 +60,6 @@ def install(project: Path, members: list[str]) -> None:
     ):
         if not (ROOT / source).is_file():
             raise ValueError(f"缺少团队共享文件 {source}")
-    links.extend([SHARED_DOCS, *SHARED_SKILLS])
-    directories = [AGENTS, SKILLS]
-    if "rd-engineer" in members:
-        directories.append(Path("docs/研发笔记"))
 
     # 预检整批目标，避免顺着已有的目录链接写入其他项目。
     for directory in directories:
@@ -78,9 +88,10 @@ def install(project: Path, members: list[str]) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="目标项目根目录")
-    parser.add_argument("members", nargs="+", help="一个或多个成员名，如 rd-engineer")
+    parser.add_argument("members", nargs="*", help="一个或多个成员名，如 rd-engineer")
+    parser.add_argument("--all", action="store_true", help="链接整个角色和技能目录，修改将影响团队仓库")
     args = parser.parse_args()
     try:
-        install(args.project, args.members)
+        install(args.project, args.members, all_members=args.all)
     except (OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))
