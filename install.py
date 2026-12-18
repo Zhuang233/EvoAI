@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parent
 AGENTS = Path(".codex/agents")
 SKILLS = Path(".agents/skills")
 SHARED_DOCS = AGENTS / "docs_shared"
-DOCS_SKILL = SKILLS / "maintain-docs"
 MAP_SKILL = SKILLS / "project-map"
+SHARED_SKILLS = (SKILLS / "maintain-docs", MAP_SKILL, SKILLS / "git-workflow")
 
 
 def member_paths(name: str) -> list[Path]:
@@ -41,13 +41,12 @@ def install(project: Path, members: list[str]) -> None:
     for source in (
         SHARED_DOCS / "团队成员通用规范.md",
         SHARED_DOCS / "人机协作经验.md",
-        DOCS_SKILL / "SKILL.md",
-        MAP_SKILL / "SKILL.md",
+        *(skill / "SKILL.md" for skill in SHARED_SKILLS),
         MAP_SKILL / "scripts/project_map.py",
     ):
         if not (ROOT / source).is_file():
             raise ValueError(f"缺少团队共享文件 {source}")
-    links.extend([SHARED_DOCS, DOCS_SKILL, MAP_SKILL])
+    links.extend([SHARED_DOCS, *SHARED_SKILLS])
     directories = [AGENTS, SKILLS]
     if "rd-engineer" in members:
         directories.append(Path("docs/研发笔记"))
