@@ -1,6 +1,6 @@
 # T3 会话采集
 
-在本技能的 `scripts/` 目录运行，使用 Python 3.11+ 标准库和支持 JSON 函数及 `unixepoch()` 的 SQLite。只读本机 T3，按需输出 JSON。工具不调用 AI、不启动巡检，也不判断发言是否构成纠偏。
+在本技能的 `scripts/` 目录运行，使用 Python 3.11+ 标准库和支持 JSON 函数及 `unixepoch()` 的 SQLite。只读本机 T3，支持紧凑文本和 JSON。工具不调用 AI、不启动巡检，也不判断发言是否构成纠偏。
 
 ## 读取范围和回查
 
@@ -10,7 +10,9 @@
 python3 -m t3_sessions new --observer growth-assistant --limit 20
 ```
 
-每条包含 `text` 原文、`member` 所属成员、`time` 时间、`previous_status` 上一轮执行状态，以及回查用的 `thread_id`、`position` 和 `message_id`。首轮的上一轮状态为 `null`。同一轮的追加发言共用上一轮状态。状态按读取时 T3 的可见执行轮次计算。
+`new --compact` 的短序号在同一本机进度库中可跨批次使用，自该消息最近一次紧凑读取起保留 7 天。`context 12` 回查序号 12，核对数据源、位置和消息 ID。失效时重新读取，已确认的历史可用 `query` 查找。短序号回查中 `>` 标出目标，状态指各消息所在轮次。
+
+`new` 不加 `--compact` 仍返回 JSON。每条包含 `text` 原文、`member` 所属成员、`time` 时间、`previous_status` 上一轮执行状态，以及回查用的 `thread_id`、`position` 和 `message_id`。首轮的上一轮状态为 `null`。同一轮的追加发言共用上一轮状态。状态按读取时 T3 的可见执行轮次计算。
 
 **按需回查**。下面的会话、位置和消息 ID 均为示例，替换为实际返回值。围绕某条消息读前 4 条和后 6 条，可核对用户当时的要求、成员的做法和后续结果。若位置与 ID 不符会报错，避免读错。也可临时只找该会话里的助手回复。
 
@@ -38,7 +40,7 @@ python3 -m t3_sessions query example-thread --member rd-engineer --speaker user
 - `new` 和 `query` 支持 `--speaker user|assistant|agent|system|all`。用户侧消息按 T3 的 `createdBy` 区分本人、代理转发和系统输入，助手回复为 `assistant`。
 - 只识别用户发言开头的 `$角色名`，允许前置空白。入口名取自本仓库指向同名角色定义的技能。角色从该处开始延续，直至再次点名其他入口。普通技能、正文提及、助手回复及转发内容不切换身份。没有明确入口时为 `unknown`。这是基于文本的归属，无法证明技能实际执行。
 - 进度按数据源路径、观察者、成员筛选、发言者筛选及会话隔离。切换筛选条件可能再次看到历史消息。只改 `--thread` 或 `--limit` 仍沿用对应会话的进度。日常巡检建议固定 `new` 的筛选条件，临时调查用 `query` 或 `context`。
-- 进度库在 `${XDG_STATE_HOME:-~/.local/state}/evoai/t3-sessions.sqlite`，保存位置、消息 ID、轮次 ID、角色、版本及待确认批次摘要，无会话正文。生成新批次时清理超过 7 天的旧批次。进度仅在本机生效。
+- 进度库在 `${XDG_STATE_HOME:-~/.local/state}/evoai/t3-sessions.sqlite`，保存位置、消息 ID、轮次 ID、角色、版本、短序号定位信息及待确认批次摘要，无会话正文。生成新批次时清理超过 7 天的旧批次。进度仅在本机生效。
 
 ## 数据边界与恢复
 

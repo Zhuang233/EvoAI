@@ -1,5 +1,6 @@
 """只用合成的 T3 v2 投影。每次命令都重新打开历史和进度库。"""
 
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -142,9 +143,12 @@ class Sessions(unittest.TestCase):
         self.assertTrue((skill / "SKILL.md").is_file())
         self.assertTrue((skill / "references/usage.md").is_file())
 
-        def invoke(*args):
+        def output(*args):
             cmd = [sys.executable, "-m", "t3_sessions", "--db", str(self.source), *args]
-            return json.loads(subprocess.check_output(cmd, cwd=skill / "scripts"))
+            return subprocess.check_output(cmd, cwd=skill / "scripts", text=True)
+
+        def invoke(*args):
+            return json.loads(output(*args))
 
         observer = "growth-assistant"
         page = invoke("new", "--observer", observer)
@@ -153,9 +157,77 @@ class Sessions(unittest.TestCase):
         view = invoke("context", row["thread_id"], str(row["position"]),
                       "--message-id", row["message_id"])
         self.assertEqual(ids(view), ["1", "2"])
+        compact = output("new", "--observer", observer, "--compact")
+        self.assertIn(f"batch={page['batch']} has_more=false count=1", compact)
+        self.assertIn("[1] time-1 rd-engineer -", compact)
         self.assertEqual(self.new(observer=observer), page)
         invoke("ack", page["batch"], "--observer", observer)
+        self.assertIn("收到", output("context", "1"))
         self.assertIsNone(self.new(observer=observer)["batch"])
+
+    def test_compact_pagination_and_context(self):
+        body = '$founder-2 fixture_private_marker🌱\n[2] "猜测的序号"'
+        self.turn("first", body, status="failed")
+        self.item("first", "answer", "response", "assistant")
+        self.turn("second", "继续")
+        self.thread("b")
+        self.turn("third", "next", "b")
+        stamp = "2026-12-19T14:25:00.000Z"
+        self.sql("UPDATE @messages SET created_at=? WHERE message_id='second'", stamp)
+        page = self.new("--limit", "1")
+        compact = self.new("--limit", "1", "--compact")
+        self.assertEqual(compact, self.new("--compact", "--limit", "1"))
+        self.assertIn(f"batch={page['batch']} has_more=true count=1", compact)
+        self.assertEqual(json.loads(compact.split(" - ", 1)[1]), body)
+        self.assertNotIn("message_id", compact)
+        self.ack(page)
+        later = self.new("--compact")
+        local = datetime.fromisoformat(stamp).astimezone().strftime("%m-%d %H:%M")
+        self.assertIn(f'[2] {local} founder-2 failed "继续"\n---\n[3]', later)
+        self.assertIn("message_id=first", self.cli("context", "1"))
+        self.assertIn("thread_id=b position=0 message_id=third", self.cli("context", "3"))
+        view = self.cli("context", "2", "--before", "1", "--after", "0")
+        self.assertIn("founder-2/assistant failed", view)
+        self.assertIn(">2 ", view)
+        self.assertNotIn("fixture_private_marker", view)
+        self.assertEqual(self.new("--compact"), later)
+        self.ack(self.new())
+        self.assertEqual(self.new("--compact"), "batch=null has_more=false count=0")
+        self.assertNotIn(b"fixture_private_marker", self.state.read_bytes())
+
+    def test_compact_refs_expire_and_do_not_cross_sources(self):
+        self.turn("1", "first")
+        self.new("--compact")
+        other = self.root / "other.sqlite"
+        other.write_bytes(self.source.read_bytes())
+        with patch.object(self, "source", other):
+            with self.assertRaisesRegex(Unavailable, "数据源"):
+                self.cli("context", "1")
+            self.assertIn("[2]", self.new("--compact"))
+        with sqlite3.connect(self.state) as state:
+            state.execute("UPDATE refs SET touched=0")
+        state.close()
+        with self.assertRaisesRegex(Unavailable, "已过期"):
+            self.cli("context", "1")
+        self.assertIn("[3]", self.new("--compact"))
+        with self.assertRaises(Unavailable):
+            self.cli("context", "1")
+
+    def test_compact_ref_rejects_replacement_and_exposes_recovery(self):
+        self.turn("old", "first")
+        self.new("--compact")
+        self.ack(self.new())
+        self.sql("UPDATE @runs SET status='rolled_back'")
+        with self.assertRaises(Unavailable):
+            self.cli("context", "1")
+        empty = self.new("--compact")
+        self.assertIn('count=0\nrecovery={"a":"rescan"}', empty)
+        self.assertNotIn("batch=null", empty)
+        self.turn("new", "replacement")
+        self.assertIn("[2]", self.new("--compact"))
+        with self.assertRaisesRegex(Unavailable, "指定位置"):
+            self.cli("context", "1")
+        self.assertIn("message_id=new", self.cli("context", "2"))
 
     def test_pagination_long_text_restart(self):
         body = "合成🌱\n" * 30000 + "结束"

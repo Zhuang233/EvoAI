@@ -28,6 +28,11 @@ def progress(path):
                 PRIMARY KEY(scope, thread))""")
             db.execute("""CREATE TABLE IF NOT EXISTS pending(
                 batch TEXT PRIMARY KEY, scope TEXT, plan TEXT, created INTEGER)""")
+            # 序号独立于批次和观察者，过期清理后也不能分配给其他消息。
+            db.execute("""CREATE TABLE IF NOT EXISTS refs(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT, thread TEXT,
+                position INTEGER, message_id TEXT, touched INTEGER,
+                UNIQUE(source, thread, position, message_id))""")
             yield db
     finally:
         db.close()
@@ -57,6 +62,31 @@ def context(history, thread, position, message_id, before, after):
             return {"messages": [detail(x, thread)
                                  for x in rows[max(0, i-before):i+after+1]]}
     raise Unavailable("指定位置没有对应消息，请按最新位置核实")
+
+
+def number_messages(db, source, messages):
+    """同一条消息重读时沿用序号。只保存 context 所需的定位信息。"""
+    db.execute("DELETE FROM refs WHERE touched < unixepoch() - 604800")
+    for m in messages:
+        key = (source, m["thread_id"], m["position"], m["message_id"])
+        row = db.execute("""UPDATE refs SET touched=unixepoch()
+            WHERE source=? AND thread=? AND position=? AND message_id=?
+            RETURNING id""", key).fetchone()
+        if row:
+            m["ref"] = row[0]
+        else:
+            m["ref"] = db.execute("""INSERT INTO refs
+                (source,thread,position,message_id,touched) VALUES(?,?,?,?,unixepoch())""",
+                key).lastrowid
+
+
+def locate(db, source, ref):
+    row = db.execute("""SELECT thread,position,message_id FROM refs
+        WHERE id=? AND source=? AND touched >= unixepoch() - 604800""",
+        (ref, source)).fetchone()
+    if not row:
+        raise Unavailable("短序号不存在、已过期或与数据源不符，请重新读取")
+    return row
 
 
 def resume(history, thread, checkpoint):

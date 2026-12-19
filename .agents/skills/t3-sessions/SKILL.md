@@ -10,13 +10,15 @@ description: 增量读取 T3 会话、回查历史对话和管理阅读进度。
 1. 读取新增用户发言，首次使用从历史开头读取。
 
 ```bash
-python3 -m t3_sessions new --observer <角色名>
+python3 -m t3_sessions new --observer <角色名> --compact
 ```
+
+方括号内是短序号，时间为本机时间，状态指上一轮。
 
 2. 根据需要回查消息前后文，不影响阅读进度。
 
 ```bash
-python3 -m t3_sessions context <thread_id> <position> --message-id <message_id>
+python3 -m t3_sessions context <短序号>
 ```
 
 3. 整批处理完毕后，确认非空 `batch`。
