@@ -12,7 +12,8 @@ AGENTS = Path(".codex/agents")
 SKILLS = Path(".agents/skills")
 SHARED_DOCS = AGENTS / "docs_shared"
 MAP_SKILL = SKILLS / "project-map"
-SHARED_SKILLS = (SKILLS / "maintain-docs", MAP_SKILL, SKILLS / "git-workflow")
+SHARED_SKILLS = (SKILLS / "maintain-docs", MAP_SKILL, SKILLS / "git-workflow",
+                 SKILLS / "t3-sessions")
 
 
 def member_paths(name: str) -> list[Path]:

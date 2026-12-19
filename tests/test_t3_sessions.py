@@ -129,6 +129,34 @@ class Sessions(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(), original)
         self.assertNotIn(b"fixture_private_marker", self.state.read_bytes())
 
+    def test_installed_skill_shares_progress_with_repo(self):
+        self.turn("1", "$rd-engineer 开始")
+        self.item("1", "2", "收到", "assistant")
+        self.db.commit()
+        project = self.root / "project"
+        project.mkdir()
+        installer = Path(__file__).resolve().parents[1] / "install.py"
+        subprocess.run([sys.executable, installer, project, "growth-assistant"],
+                       check=True, stdout=subprocess.DEVNULL)
+        skill = project / ".agents/skills/t3-sessions"
+        self.assertTrue((skill / "SKILL.md").is_file())
+        self.assertTrue((skill / "references/usage.md").is_file())
+
+        def invoke(*args):
+            cmd = [sys.executable, "-m", "t3_sessions", "--db", str(self.source), *args]
+            return json.loads(subprocess.check_output(cmd, cwd=skill / "scripts"))
+
+        observer = "growth-assistant"
+        page = invoke("new", "--observer", observer)
+        row, = page["messages"]
+        self.assertEqual(row["member"], "rd-engineer")
+        view = invoke("context", row["thread_id"], str(row["position"]),
+                      "--message-id", row["message_id"])
+        self.assertEqual(ids(view), ["1", "2"])
+        self.assertEqual(self.new(observer=observer), page)
+        invoke("ack", page["batch"], "--observer", observer)
+        self.assertIsNone(self.new(observer=observer)["batch"])
+
     def test_pagination_long_text_restart(self):
         body = "合成🌱\n" * 30000 + "结束"
         for i in range(125):

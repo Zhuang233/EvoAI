@@ -1,4 +1,4 @@
-"""只读采集本机 T3 Code 会话。使用示例见同目录 README.md。"""
+"""只读采集本机 T3 Code 会话。使用示例见 t3-sessions 技能的 references/usage.md。"""
 
 import argparse
 import json

@@ -13,7 +13,8 @@ class Unavailable(Exception):
 
 
 def role_names():
-    skills = Path(__file__).resolve().parents[2] / ".agents/skills"
+    # 从技能实际安装源查找同级角色入口，兼容按成员安装的软链接。
+    skills = Path(__file__).resolve().parents[3]
     names = set()
     for path in skills.glob("*/SKILL.md"):
         name = path.parent.name
