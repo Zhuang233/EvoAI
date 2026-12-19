@@ -74,6 +74,16 @@ class History:
             """)
         }
 
+        # 只认代理新建的独立会话。按原始顺序找首条输入，回滚后不能把转发当成启动任务。
+        self.launch_items = {item_id for (item_id,) in db.execute("""
+            SELECT (SELECT i.turn_item_id FROM orchestration_v2_projection_turn_items i
+                    WHERE i.thread_id=t.thread_id AND i.type='user_message'
+                    ORDER BY i.ordinal, i.turn_item_id LIMIT 1)
+            FROM orchestration_v2_projection_threads t
+            WHERE json_extract(t.payload_json,'$.createdBy')='agent'
+              AND json_extract(t.payload_json,'$.lineage.relationshipToParent') IS NULL
+        """)}
+
     def targets(self, thread):
         if thread is not None:
             if thread not in self.threads or self.threads[thread][0]:
@@ -171,15 +181,24 @@ class History:
             raise Unavailable("消息暂不可读")
         return json.loads(row[0]), row[1]
 
+    def _role(self, body):
+        entry = re.match(r"\s*\$([a-zA-Z0-9_-]+)", body)
+        return entry[1] if entry and entry[1] in self.roles else None
+
     def messages(self, thread, checkpoint=None):
         timeline = list(self._timeline(thread))
         member = "unknown"
         if checkpoint:
+            member = checkpoint["member"]
             for i, (pos, source, item_id, *_) in enumerate(timeline):
+                # 旧版可能已确认过代启动会话。只补读启动任务，不重放已读消息。
+                if member == "unknown" and item_id in self.launch_items:
+                    launch, _ = self._message(item_id)
+                    if launch.get("createdBy") == "agent":
+                        member = self._role(launch["text"]) or member
                 if source == thread and pos == checkpoint["position"]:
                     if self._message(item_id)[0]["messageId"] == checkpoint["message_id"]:
                         timeline = timeline[i+1:]
-                        member = checkpoint["member"]
                         break
             else:
                 # 位置失效。调用者核对整个会话的 ID，必要时查回滚证据。
@@ -194,10 +213,8 @@ class History:
             stamp = created or item.get("startedAt")
             if not isinstance(body, str) or not item["messageId"] or not stamp:
                 raise Unavailable("消息字段不完整")
-            if speaker == "user":
-                entry = re.match(r"\s*\$([a-zA-Z0-9_-]+)", body)
-                if entry and entry[1] in self.roles:
-                    member = entry[1]
+            if speaker == "user" or (speaker == "agent" and item_id in self.launch_items):
+                member = self._role(body) or member
             if pos is not None:
                 result.append(Message(pos, item["messageId"], rid, speaker, stamp, body,
                                       member, source, status, previous,

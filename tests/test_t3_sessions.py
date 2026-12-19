@@ -49,11 +49,12 @@ class Sessions(unittest.TestCase):
     def sql(self, sql, *args):
         return self.db.execute(sql.replace("@", PREFIX), args)
 
-    def thread(self, tid, parent=None, runs=None, side=False):
+    def thread(self, tid, parent=None, runs=None, side=False, creator="user"):
         lineage = {} if not parent else dict(relationshipToParent="fork", parentThreadId=parent,
                                               sideChat=side)
         self.sql("INSERT INTO @threads VALUES(?,1,NULL,?,?)", tid,
-                 json.dumps(dict(lineage=lineage)), json.dumps(runs) if parent else None)
+                 json.dumps(dict(lineage=lineage, createdBy=creator)),
+                 json.dumps(runs) if parent else None)
 
     def turn(self, rid, text, thread="a", status="completed", **kwargs):
         ordinal = self.sql("SELECT count(*) FROM @runs").fetchone()[0] + 1
@@ -105,6 +106,59 @@ class Sessions(unittest.TestCase):
         self.assertEqual(ids(self.cli("query", "a", "--speaker", "agent")), ["3"])
         self.assertEqual(ids(self.cli("query", "a", "--speaker", "assistant")), ["reply"])
         self.assertEqual(self.cli("context", "a", "4")["messages"][0]["status"], "interrupted")
+
+    def test_agent_launch_sets_initial_role_only(self):
+        self.thread("b", creator="agent")
+        self.turn("start", "  $rd-engineer 开始", "b", speaker="agent", status="failed")
+        self.turn("resume", "继续", "b")
+        self.turn("forward", "$founder-2", "b", speaker="agent")
+        self.turn("later", "进展", "b")
+        self.turn("switch", "$growth-assistant", "b")
+        self.turn("more", "继续", "b")
+        page = self.new("--member", "rd-engineer", "--limit", "1")
+        self.assertEqual(ids(page), ["resume"])
+        self.assertEqual(page["messages"][0]["previous_status"], "failed")
+        self.ack(page)
+        self.assertEqual(ids(self.new("--member", "rd-engineer")), ["later"])
+        self.assertEqual(ids(self.new("--member", "growth-assistant")), ["switch", "more"])
+        self.assertEqual(ids(self.cli("query", "b", "--speaker", "agent",
+                                      "--member", "rd-engineer")), ["start", "forward"])
+        first = self.cli("context", "b", "0")["messages"][0]
+        self.assertEqual((first["member"], first["speaker"]), ("rd-engineer", "agent"))
+        self.ack(self.new())
+        self.turn("last", "继续", "b")
+        self.assertEqual(self.new()["messages"][0]["member"], "growth-assistant")
+
+    def test_agent_launch_does_not_guess_or_promote_forwards(self):
+        self.turn("sent", "$rd-engineer", speaker="agent")
+        self.turn("user", "继续")
+        for name, text in [("b", "转达 $rd-engineer"), ("c", "$git-workflow"),
+                           ("d", "$rd-engineer-extra"), ("e", "$founder-2")]:
+            self.thread(name, creator="agent")
+            self.turn(name, text, name, speaker="agent",
+                      status="rolled_back" if name == "e" else "completed")
+            self.turn(name + "2", "$rd-engineer", name, speaker="agent")
+            self.turn(name + "3", "继续", name)
+        self.assertEqual(ids(self.new("--member", "unknown")), ["user", "b3", "c3", "d3", "e3"])
+
+    def test_old_unknown_cursor_inherits_launch_without_replay(self):
+        self.thread("b", creator="agent")
+        self.turn("start", "$rd-engineer 开始", "b", speaker="agent")
+        self.turn("seen", "已读", "b")
+        self.thread("c", "b", ["start", "seen"], side=True)
+        self.turn("branch", "分支已读", "c")
+        self.ack(self.new())
+        with sqlite3.connect(self.state) as state:
+            state.execute("UPDATE cursors SET checkpoint=json_set(checkpoint,'$.member','unknown')")
+        state.close()
+        self.assertIsNone(self.new()["batch"])
+        self.turn("next", "继续", "b")
+        self.turn("branch-next", "继续", "c")
+        page = self.new()
+        self.assertEqual(ids(page), ["next", "branch-next"])
+        self.assertEqual([m["member"] for m in page["messages"]], ["rd-engineer"]*2)
+        self.ack(page)
+        self.assertIsNone(self.new()["batch"])
 
     def test_read_only_and_observer_scopes(self):
         self.turn("1", "$rd-engineer fixture_private_marker")
