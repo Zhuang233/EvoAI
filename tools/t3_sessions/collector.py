@@ -84,10 +84,11 @@ def page(history, db, scope, thread, limit):
     for m in rows:
         if m.source_thread_id != thread:
             continue
-        if m.streaming:
-            break
         if not matches(m, member, speaker):
             continue
+        # 失败或中断后 T3 可能留下 streaming 标志。终态的残文仍可按需回查。
+        if m.streaming and m.status not in {"completed", "failed", "interrupted", "cancelled"}:
+            break
         if len(output) == limit:
             more = True
             break
