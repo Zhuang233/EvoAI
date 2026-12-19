@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import stat
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 
 def credentials():
@@ -68,6 +68,7 @@ def arguments():
         ("projects", "GET", "projects"),
         ("project", "GET", "projects/{project_id}"),
         ("tree", "GET", "projects/{project_id}/tree"),
+        ("find", "GET", "nodes/search"),
         ("node", "GET", "nodes/{node_id}"),
         ("create-project", "POST", "projects"),
         ("create-node", "POST", "projects/{project_id}/nodes"),
@@ -75,7 +76,10 @@ def arguments():
         ("patch-node", "PATCH", "nodes/{node_id}"),
     ]:
         command = commands.add_parser(name, help=f"{method} /api/{path}")
-        command.set_defaults(method=method, path=path, data=None)
+        command.set_defaults(method=method, path=path, data=None, keywords=None)
+        if name == "find":
+            command.add_argument("keywords", nargs="+", metavar="关键词",
+                                 help="跨项目查找名称包含全部关键词的节点，顺序不限")
         for key in ("project_id", "node_id"):
             if "{" + key + "}" in path:
                 command.add_argument(key, type=int)
@@ -87,6 +91,8 @@ def arguments():
 def main():
     args = arguments()
     path = args.path.format(**vars(args))
+    if args.keywords:
+        path += "?" + urlencode({"keyword": args.keywords}, doseq=True)
     data = None
     if args.data is not None:
         data = json.loads(sys.stdin.read() if args.data == "-" else args.data)
