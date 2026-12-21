@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q1 PT01 · 根位置奖励与误差尺度</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --foreground: #1c2935;
+  --muted-foreground: #516375;
+  --border: #dbe3e9;
+  --secondary: #f0f4f8;
+  --chart-2: #007e73;
+  --chart-4: #7a3bb7;
+  --font-sans: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #182531;
+    --foreground: #f3f7fb;
+    --muted-foreground: #b2c0ce;
+    --border: #364854;
+    --secondary: #263848;
+    --chart-2: #2dd4bf;
+    --chart-4: #c084fc;
+  }
+}
+html { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+body { max-width: 760px; margin: clamp(12px,5vw,54px) auto; padding: 0 clamp(10px,3vw,24px); font-size: 13px; font-variant-numeric: tabular-nums }
+header,footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap }
+header { font-weight: 550 }
+header span,footer { font-weight: 400; color: var(--muted-foreground); font-size: 12px }
+svg { display: block; height: 245px; width: 100%; touch-action: pan-y; cursor: crosshair; overflow: visible }
+text { font-family: var(--font-sans); fill: var(--muted-foreground); font-size: 12px }
+b { color: var(--foreground); font-weight: 550 }
+output { color: var(--chart-2); font-weight: 650 }
+label { display: grid; grid-template-columns: 4.5em minmax(60px,1fr) 5em; gap: 9px; align-items: center; margin: 6px 0 }
+label output { text-align: right }
+input { width: 100%; margin: 0; height: 24px; accent-color: var(--chart-2); cursor: pointer }
+#scale { accent-color: var(--chart-4) }
+#sigma { color: var(--chart-4) }
+button { font: inherit; font-size: 12px; color: var(--foreground); background: var(--secondary); border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px; cursor: pointer }
+button:hover { border-color: var(--muted-foreground) }
+footer { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); font-size: 13px }
+footer output { font-size: 15px }
+</style>
+</head>
+<body>
+<header>
+  根位置奖励占满分的比例
+  <button id="reset" type="button">恢复 PT01 尺度</button>
+</header>
+<svg id="plot" role="img" aria-label="根位置偏差与奖励比例的关系"></svg>
+<label for="distance">
+  实际偏差
+  <input id="distance" type="range" min="0" max="40" step="0.01" value="15.85">
+  <output id="cm" for="distance"></output>
+</label>
+<label for="scale">
+  误差尺度
+  <input id="scale" type="range" min="1" max="40" step="0.05" value="15.85">
+  <output id="sigma" for="scale"></output>
+</label>
+<footer>
+  <span>奖励比例 <output id="pct" for="scale distance"></output></span>
+  <span>加权得分 <b id="val"></b> / 0.5</span>
+</footer>
+
+<script>
+const el = id => document.getElementById(id);
+const plot = el('plot');
+const distance = el('distance');
+const scale = el('scale');
+const left = 47, right = 16, topY = 19, bottom = 197;
+const maxDistance = Number(distance.max);
+
+function draw() {
+  const s = Number(scale.value);
+  const error = Number(distance.value);
+  const reward = x => Math.exp(-((x / s) ** 2));
+  const width = plot.clientWidth;
+  const X = x => left + (width - left - right) * x / maxDistance;
+  const Y = v => bottom - (bottom - topY) * v;
+  const curve = Array.from({length: 401}, (_, i) => {
+    const x = maxDistance * i / 400;
+    return (i ? 'L' : 'M') + X(x) + ',' + Y(reward(x));
+  }).join(' ');
+
+  let svg = `<defs>
+    <linearGradient id="grad" x2="0" y2="1">
+      <stop stop-color="var(--chart-2)" stop-opacity=".22"/>
+      <stop offset="1" stop-color="var(--chart-2)" stop-opacity=".02"/>
+    </linearGradient>
+  </defs>`;
+  function text(x, y, label, anchor = 'middle', style = '') {
+    svg += `<text x="${x}" y="${y}" text-anchor="${anchor}" style="${style}">${label}</text>`;
+  }
+  function line(x, y, x1, y1, color = 'var(--border)', dash = 'none') {
+    svg += `<path stroke="${color}" d="M${x} ${y} L${x1} ${y1}" stroke-dasharray="${dash}"/>`;
+  }
+
+  for (const n of [0, 25, 50, 75, 100]) {
+    line(left, Y(n / 100), width - right, Y(n / 100));
+    text(left - 9, Y(n / 100) + 4, n + '%', 'end');
+  }
+  for (let n = 0; n <= maxDistance; n += width < 490 ? 10 : 5) {
+    text(X(n), bottom + 20, n);
+  }
+  text((left + width - right) / 2, 238, '根位置偏差（cm）');
+  svg += `<path fill="url(#grad)" d="${curve} L${width-right} ${bottom} H${left} Z"/>
+    <path d="${curve}" fill="none" stroke="var(--chart-2)" stroke-width="3" stroke-linecap="round"/>`;
+
+  const value = reward(error);
+  const pct = value < 0.0001 ? '<0.01%' : (value * 100).toFixed(value < 0.1 ? 2 : 1) + '%';
+  const a = X(error), b = Y(value);
+  line(a, b, a, bottom, 'var(--chart-2)', '4 3');
+  line(left, b, a, b, 'var(--chart-2)', '4 3');
+  svg += `<circle cx="${a}" cy="${b}" r="5" stroke="var(--background)" stroke-width="2" fill="var(--chart-2)"/>`;
+  const alignLeft = width - a < 74;
+  text(a + (alignLeft ? -10 : 10), b + (b < 28 ? 21 : -12),
+       pct.replace('<', '&lt;'), alignLeft ? 'end' : 'start',
+       'fill:var(--foreground);font-size:14px;font-weight:650');
+  plot.innerHTML = svg;
+  el('cm').textContent = error.toFixed(2) + ' cm';
+  el('sigma').textContent = s.toFixed(2) + ' cm';
+  el('pct').textContent = pct;
+  el('val').textContent = (value * 0.5).toFixed(3);
+  scale.setAttribute('aria-valuetext', s + ' 厘米');
+  distance.setAttribute('aria-valuetext', error + ' 厘米');
+}
+
+function pick(event) {
+  const x = event.clientX - plot.getBoundingClientRect().left - left;
+  distance.value = maxDistance * x / (plot.clientWidth - left - right);
+  draw();
+}
+
+plot.onpointerdown = pick;
+plot.onpointermove = event => { if (event.buttons) pick(event); };
+distance.oninput = scale.oninput = draw;
+el('reset').onclick = () => {
+  scale.value = scale.defaultValue;
+  draw();
+};
+new ResizeObserver(draw).observe(plot);
+draw();
+</script>
+</body>
+</html>
