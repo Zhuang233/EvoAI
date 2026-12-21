@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q1 关节转动范围与起罚余量</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --background: #fff;
+  --foreground: #1c2935;
+  --muted-foreground: #516375;
+  --border: #dbe3e9;
+  --secondary: #f0f4f8;
+  --muted: #dce4ee;
+  --chart-2: #007e73;
+  --chart-4: #7a3bb7;
+  --chart-5: #d90a41;
+  --ring: var(--chart-2);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #182531;
+    --foreground: #f3f7fb;
+    --muted-foreground: #b2c0ce;
+    --border: #364854;
+    --secondary: #263848;
+    --muted: #354451;
+    --chart-2: #2dd4bf;
+    --chart-4: #c084fc;
+    --chart-5: #ff6785;
+  }
+}
+html { background: var(--background); color: var(--foreground); font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+body{margin:0;--fan:var(--chart-2);--zero:var(--chart-5);font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;font-size:12px;margin-bottom:3px}
+header span{display:flex;align-items:center;gap:6px}
+header span:last-child{margin-left:auto;color:var(--muted-foreground)}
+i{width:11px;height:11px;border:1px solid var(--fan);background:color-mix(in srgb,var(--fan) 33%,transparent);border-radius:100% 0 0 0}
+b{width:17px;height:2.5px;background:var(--zero);position:relative}
+b:after{content:"";position:absolute;right:0;top:-1.75px;width:6px;height:6px;background:var(--zero);border-radius:50%}
+section{display:grid;grid-template-columns:repeat(4,1fr);row-gap:7px;margin-top:10px;border-top:1px solid var(--border);padding-top:12px}
+.waist{grid-template-columns:repeat(2,1fr);width:100%}
+.waist figure:first-child{justify-self:end}
+.waist figure:nth-child(2){justify-self:start}
+.waist figure{width:50%}
+figure{margin:0;text-align:center;min-width:0}
+figcaption{font-size:13.5px;font-weight:550;line-height:19px}
+svg{display:block;width:100%;max-width:175px;margin:3px auto 0;overflow:visible}
+text{font-size:12.8px;fill:var(--foreground)}
+.fan{fill:var(--fan);fill-opacity:.28;stroke:var(--fan);stroke-width:1.2;stroke-linejoin:round}
+.arc{fill:none;stroke:var(--fan);stroke-width:2;stroke-linecap:round}
+line{stroke:var(--zero);stroke-width:2.6}
+.z{fill:var(--zero)}
+.axis{fill:var(--foreground)}
+@media(max-width:580px){section{grid-template-columns:repeat(2,1fr)}
+.waist figure{width:100%}
+header{gap:5px 12px}
+}
+body{--extra:var(--chart-4);--diam:168px;--columns:4}
+.controls{display:grid;gap:7px;margin:3px 0 13px;font-size:13px}
+.row{display:grid;grid-template-columns:6em minmax(48px,1fr) 4em 5.4em;align-items:center;gap:12px}
+input{margin:0;width:100%;height:24px;accent-color:var(--fan);cursor:pointer}
+#zoom{accent-color:var(--muted-foreground)}
+output{text-align:right;font-size:13px;font-weight:600}
+button{color:var(--foreground);background:var(--secondary);border:1px solid var(--border);font:inherit;line-height:1.35;cursor:pointer;border-radius:6px;padding:5px 0}
+button:hover{border-color:var(--muted-foreground)}
+button:active{background:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+header .amber{border-color:var(--extra);background:color-mix(in srgb,var(--extra) 44%,transparent)}
+strong{font-weight:550}
+header{row-gap:6px}
+main{max-height:960px;overflow:auto;overscroll-behavior:auto}
+main section,main section.waist{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,var(--diam)));justify-content:space-evenly;row-gap:9px}
+main section.waist{grid-template-columns:repeat(min(2,var(--columns)),minmax(0,var(--diam)));justify-content:center;column-gap:0}
+main section.waist figure,main section figure{width:100%;justify-self:center}
+main svg{max-width:none;overflow:visible}
+main figcaption{font-size:clamp(12px,calc(var(--diam) * .081),19px);line-height:1.4}
+main .bounds{font-size:clamp(11px,calc(var(--diam) * .072),16px);line-height:1.5;color:var(--foreground);font-weight:500}
+main .bounds:empty{display:none}
+main .margin{stroke:var(--extra);fill:var(--extra);fill-opacity:.40;stroke-width:1;stroke-linejoin:round}
+main .marginArc{stroke:var(--extra);stroke-width:2;fill:none}
+main .limit{stroke:var(--fan);stroke-width:1.1}
+#hint{font-size:12px;color:var(--muted-foreground);margin:8px 0 0}
+@media(max-width:580px){.controls{font-size:12px}
+.row{grid-template-columns:6em minmax(40px,1fr) 3.6em 4.8em;gap:7px}
+output{font-size:12px}
+header{column-gap:10px}
+header span:last-child{margin-left:0}
+main{max-height:1200px}
+}
+.exc{display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:3px;width:fit-content}
+.exc input{width:15px;height:15px}
+header{margin-top:12px}
+#hint{line-height:1.6}
+main{max-height:1040px}
+main .bounds{font-variant-numeric:tabular-nums}
+main .bounds:not(:empty){margin-top:2px}
+@media(max-width:580px){main{max-height:1200px}
+}
+body { max-width: 820px; margin: clamp(12px, 3vw, 36px) auto; padding: 0 clamp(10px, 3vw, 24px); }
+main { max-height: none; overflow: visible; }
+</style>
+</head>
+<body>
+<div class="controls">
+
+<div class="row"><label for="ratio">单端余量</label><input id="ratio" type="range" min="0" max="49.75" step="0.25" value="5"><output for="ratio" id="amount">5%</output><button id="g1" title="按 G1 的比例预览，全部关节两端各留 5%">G1 比例</button></div>
+
+<div class="row"><label for="zoom">图形缩放</label><input id="zoom" type="range" min="65" max="200" step="5" value="100"><output for="zoom" id="size">100%</output><button id="reset" title="恢复 PT01 配置和原始尺寸">重置</button></div>
+<label class="exc"><input type="checkbox" checked id="except">肩侧摆内收端和膝伸直端保持 0% 余量</label>
+</div>
+<header><span><i></i>免罚区</span><span><i class="amber"></i>起罚区</span><span><b></b>默认 0°</span><span>↻ 顺时针为正</span></header>
+<main id="plots"><div id="hint" hidden>扇形两端标注原限位，下方为免罚范围。角度按模型标称值显示。</div>
+<section>
+<figure data-q="-180,90,0" data-lo="0" data-hi="0"><figcaption>左肩俯仰</figcaption><svg role="img" aria-label="左肩俯仰，−180° 至 90°，默认 0°" viewBox="-85 -56 170 112"><title>左肩俯仰　−180° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M 0 36 A 36 36 0 1 1 36 0 L 0 0 Z" /><path class="arc" d="M 0 36 A 36 36 0 1 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="0" y="47" text-anchor="middle" dominant-baseline="central" >−180°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-180,90,0" data-lo="0" data-hi="0"><figcaption>右肩俯仰</figcaption><svg role="img" aria-label="右肩俯仰，−180° 至 90°，默认 0°" viewBox="-85 -56 170 112"><title>右肩俯仰　−180° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M 0 36 A 36 36 0 1 1 36 0 L 0 0 Z" /><path class="arc" d="M 0 36 A 36 36 0 1 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="0" y="47" text-anchor="middle" dominant-baseline="central" >−180°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-5,160,0" data-lo="1" data-hi="0"><figcaption>左肩侧摆</figcaption><svg role="img" aria-label="左肩侧摆，−5° 至 160°，默认 0°" viewBox="-85 -56 170 112"><title>左肩侧摆　−5° 至 160°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -3.138 -35.863 A 36 36 0 0 1 12.313 33.829 L 0 0 Z" /><path class="arc" d="M -3.138 -35.863 A 36 36 0 0 1 12.313 33.829"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-5.748" y="-45.836" text-anchor="end" dominant-baseline="central" >−5°</text><text x="16.707" y="44.407" text-anchor="start" dominant-baseline="central" >160°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-160,5,0" data-lo="0" data-hi="1"><figcaption>右肩侧摆</figcaption><svg role="img" aria-label="右肩侧摆，−160° 至 5°，默认 0°" viewBox="-85 -56 170 112"><title>右肩侧摆　−160° 至 5°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -12.313 33.829 A 36 36 0 0 1 3.138 -35.863 L 0 0 Z" /><path class="arc" d="M -12.313 33.829 A 36 36 0 0 1 3.138 -35.863"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-16.707" y="44.407" text-anchor="end" dominant-baseline="central" >−160°</text><text x="5.748" y="-45.836" text-anchor="start" dominant-baseline="central" >5°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-90,90,0" data-lo="0" data-hi="0"><figcaption>左肩偏航</figcaption><svg role="img" aria-label="左肩偏航，−90° 至 90°，默认 0°" viewBox="-85 -56 170 72"><title>左肩偏航　−90° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -36 0 A 36 36 0 0 1 36 0 L 0 0 Z" /><path class="arc" d="M -36 0 A 36 36 0 0 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-45" y="0" text-anchor="end" dominant-baseline="central" >−90°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-90,90,0" data-lo="0" data-hi="0"><figcaption>右肩偏航</figcaption><svg role="img" aria-label="右肩偏航，−90° 至 90°，默认 0°" viewBox="-85 -56 170 72"><title>右肩偏航　−90° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -36 0 A 36 36 0 0 1 36 0 L 0 0 Z" /><path class="arc" d="M -36 0 A 36 36 0 0 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-45" y="0" text-anchor="end" dominant-baseline="central" >−90°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-50,95,0" data-lo="0" data-hi="0"><figcaption>左肘</figcaption><svg role="img" aria-label="左肘，−50° 至 95°，默认 0°" viewBox="-85 -56 170 72"><title>左肘　−50° 至 95°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -27.578 -23.14 A 36 36 0 0 1 35.863 3.138 L 0 0 Z" /><path class="arc" d="M -27.578 -23.14 A 36 36 0 0 1 35.863 3.138"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-34.94" y="-27.64" text-anchor="end" dominant-baseline="central" >−50°</text><text x="44.836" y="3.748" text-anchor="start" dominant-baseline="central" >95°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-50,95,0" data-lo="0" data-hi="0"><figcaption>右肘</figcaption><svg role="img" aria-label="右肘，−50° 至 95°，默认 0°" viewBox="-85 -56 170 72"><title>右肘　−50° 至 95°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -27.578 -23.14 A 36 36 0 0 1 35.863 3.138 L 0 0 Z" /><path class="arc" d="M -27.578 -23.14 A 36 36 0 0 1 35.863 3.138"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-34.94" y="-27.64" text-anchor="end" dominant-baseline="central" >−50°</text><text x="44.836" y="3.748" text-anchor="start" dominant-baseline="central" >95°</text></svg><div class="bounds"></div></figure>
+</section>
+<section class="waist">
+<figure data-q="-15,15,0" data-lo="0" data-hi="0"><figcaption>腰侧摆</figcaption><svg role="img" aria-label="腰侧摆，−15° 至 15°，默认 0°" viewBox="-85 -56 170 72"><title>腰侧摆　−15° 至 15°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -9.317 -34.773 A 36 36 0 0 1 9.317 -34.773 L 0 0 Z" /><path class="arc" d="M -9.317 -34.773 A 36 36 0 0 1 9.317 -34.773"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-13.129" y="-44.535" text-anchor="end" dominant-baseline="central" >−15°</text><text x="13.129" y="-44.535" text-anchor="start" dominant-baseline="central" >15°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-90,90,0" data-lo="0" data-hi="0"><figcaption>腰偏航</figcaption><svg role="img" aria-label="腰偏航，−90° 至 90°，默认 0°" viewBox="-85 -56 170 72"><title>腰偏航　−90° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -36 0 A 36 36 0 0 1 36 0 L 0 0 Z" /><path class="arc" d="M -36 0 A 36 36 0 0 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-45" y="0" text-anchor="end" dominant-baseline="central" >−90°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+</section>
+<section>
+<figure data-q="-175,90,0" data-lo="0" data-hi="0"><figcaption>左髋俯仰</figcaption><svg role="img" aria-label="左髋俯仰，−175° 至 90°，默认 0°" viewBox="-85 -56 170 112"><title>左髋俯仰　−175° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -3.138 35.863 A 36 36 0 1 1 36 0 L 0 0 Z" /><path class="arc" d="M -3.138 35.863 A 36 36 0 1 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-5.748" y="46.836" text-anchor="end" dominant-baseline="central" >−175°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-175,90,0" data-lo="0" data-hi="0"><figcaption>右髋俯仰</figcaption><svg role="img" aria-label="右髋俯仰，−175° 至 90°，默认 0°" viewBox="-85 -56 170 112"><title>右髋俯仰　−175° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -3.138 35.863 A 36 36 0 1 1 36 0 L 0 0 Z" /><path class="arc" d="M -3.138 35.863 A 36 36 0 1 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-5.748" y="46.836" text-anchor="end" dominant-baseline="central" >−175°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-40,90,0" data-lo="0" data-hi="0"><figcaption>左髋侧摆</figcaption><svg role="img" aria-label="左髋侧摆，−40° 至 90°，默认 0°" viewBox="-85 -56 170 112"><title>左髋侧摆　−40° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -23.14 -27.578 A 36 36 0 0 1 36 0 L 0 0 Z" /><path class="arc" d="M -23.14 -27.578 A 36 36 0 0 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-29.64" y="-35.94" text-anchor="end" dominant-baseline="central" >−40°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-90,40,0" data-lo="0" data-hi="0"><figcaption>右髋侧摆</figcaption><svg role="img" aria-label="右髋侧摆，−90° 至 40°，默认 0°" viewBox="-85 -56 170 112"><title>右髋侧摆　−90° 至 40°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -36 0 A 36 36 0 0 1 23.14 -27.578 L 0 0 Z" /><path class="arc" d="M -36 0 A 36 36 0 0 1 23.14 -27.578"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-45" y="0" text-anchor="end" dominant-baseline="central" >−90°</text><text x="29.64" y="-35.94" text-anchor="start" dominant-baseline="central" >40°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-90,90,0" data-lo="0" data-hi="0"><figcaption>左髋偏航</figcaption><svg role="img" aria-label="左髋偏航，−90° 至 90°，默认 0°" viewBox="-85 -56 170 112"><title>左髋偏航　−90° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -36 0 A 36 36 0 0 1 36 0 L 0 0 Z" /><path class="arc" d="M -36 0 A 36 36 0 0 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-45" y="0" text-anchor="end" dominant-baseline="central" >−90°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-90,90,0" data-lo="0" data-hi="0"><figcaption>右髋偏航</figcaption><svg role="img" aria-label="右髋偏航，−90° 至 90°，默认 0°" viewBox="-85 -56 170 112"><title>右髋偏航　−90° 至 90°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -36 0 A 36 36 0 0 1 36 0 L 0 0 Z" /><path class="arc" d="M -36 0 A 36 36 0 0 1 36 0"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-45" y="0" text-anchor="end" dominant-baseline="central" >−90°</text><text x="45" y="0" text-anchor="start" dominant-baseline="central" >90°</text></svg><div class="bounds"></div></figure>
+<figure data-q="0,140,0" data-lo="1" data-hi="0"><figcaption>左膝</figcaption><svg role="img" aria-label="左膝，0° 至 140°，默认 0°" viewBox="-85 -56 170 112"><title>左膝　0° 至 140°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M 0 -36 A 36 36 0 0 1 23.14 27.578 L 0 0 Z" /><path class="arc" d="M 0 -36 A 36 36 0 0 1 23.14 27.578"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="0" y="-49" text-anchor="middle" dominant-baseline="central" class="z">0°</text><text x="29.64" y="36.94" text-anchor="start" dominant-baseline="central" >140°</text></svg><div class="bounds"></div></figure>
+<figure data-q="0,140,0" data-lo="1" data-hi="0"><figcaption>右膝</figcaption><svg role="img" aria-label="右膝，0° 至 140°，默认 0°" viewBox="-85 -56 170 112"><title>右膝　0° 至 140°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M 0 -36 A 36 36 0 0 1 23.14 27.578 L 0 0 Z" /><path class="arc" d="M 0 -36 A 36 36 0 0 1 23.14 27.578"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="0" y="-49" text-anchor="middle" dominant-baseline="central" class="z">0°</text><text x="29.64" y="36.94" text-anchor="start" dominant-baseline="central" >140°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-45,25,0" data-lo="0" data-hi="0"><figcaption>左踝俯仰</figcaption><svg role="img" aria-label="左踝俯仰，−45° 至 25°，默认 0°" viewBox="-85 -56 170 72"><title>左踝俯仰　−45° 至 25°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -25.456 -25.456 A 36 36 0 0 1 15.214 -32.627 L 0 0 Z" /><path class="arc" d="M -25.456 -25.456 A 36 36 0 0 1 15.214 -32.627"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-32.406" y="-30.406" text-anchor="end" dominant-baseline="central" >−45°</text><text x="20.173" y="-41.971" text-anchor="start" dominant-baseline="central" >25°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-45,25,0" data-lo="0" data-hi="0"><figcaption>右踝俯仰</figcaption><svg role="img" aria-label="右踝俯仰，−45° 至 25°，默认 0°" viewBox="-85 -56 170 72"><title>右踝俯仰　−45° 至 25°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -25.456 -25.456 A 36 36 0 0 1 15.214 -32.627 L 0 0 Z" /><path class="arc" d="M -25.456 -25.456 A 36 36 0 0 1 15.214 -32.627"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-32.406" y="-30.406" text-anchor="end" dominant-baseline="central" >−45°</text><text x="20.173" y="-41.971" text-anchor="start" dominant-baseline="central" >25°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-20,20,0" data-lo="0" data-hi="0"><figcaption>左踝侧摆</figcaption><svg role="img" aria-label="左踝侧摆，−20° 至 20°，默认 0°" viewBox="-85 -56 170 72"><title>左踝侧摆　−20° 至 20°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -12.313 -33.829 A 36 36 0 0 1 12.313 -33.829 L 0 0 Z" /><path class="arc" d="M -12.313 -33.829 A 36 36 0 0 1 12.313 -33.829"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-16.707" y="-43.407" text-anchor="end" dominant-baseline="central" >−20°</text><text x="16.707" y="-43.407" text-anchor="start" dominant-baseline="central" >20°</text></svg><div class="bounds"></div></figure>
+<figure data-q="-20,20,0" data-lo="0" data-hi="0"><figcaption>右踝侧摆</figcaption><svg role="img" aria-label="右踝侧摆，−20° 至 20°，默认 0°" viewBox="-85 -56 170 72"><title>右踝侧摆　−20° 至 20°　默认 0°</title><path class="margin"/><path class="marginArc"/><path class="fan" d="M -12.313 -33.829 A 36 36 0 0 1 12.313 -33.829 L 0 0 Z" /><path class="arc" d="M -12.313 -33.829 A 36 36 0 0 1 12.313 -33.829"/><line x1="0" y1="0" x2="0" y2="-40"/><circle cx="0" cy="-40" r="2.75" class="z"/><circle r="2.3" class="axis"/><text x="-16.707" y="-43.407" text-anchor="end" dominant-baseline="central" >−20°</text><text x="16.707" y="-43.407" text-anchor="start" dominant-baseline="central" >20°</text></svg><div class="bounds"></div></figure>
+</section>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const plots=$('plots'), ratio=$('ratio'), zoom=$('zoom'), figs=[...plots.querySelectorAll('figure')];
+const fmt=n=>String(Math.round(n*10000)/10000).replace('-','−');
+const deg=n=>fmt(n)+'°';
+const xy=a=>[36*Math.sin(a*Math.PI/180),-36*Math.cos(a*Math.PI/180)].join(' ');
+function arc(a,b){return 'M '+xy(a)+' A 36 36 0 '+(b-a>180?1:0)+' 1 '+xy(b)}
+const except=$('except');function applyRatio(){
+const percent=Number(ratio.value);
+$('amount').textContent=fmt(percent)+'%';
+$('hint').hidden=percent===0;
+ratio.setAttribute('aria-valuetext','每端预留 '+fmt(percent)+'%');
+for (const fig of figs) {
+const [lo,hi,z]=fig.dataset.q.split(',').map(Number);
+const m=(hi-lo)*percent/100,left=except.checked&&fig.dataset.lo==="1"?0:m,right=except.checked&&fig.dataset.hi==="1"?0:m,a=lo+left,b=hi-right;
+const fan=fig.querySelector('.fan'), arcLine=fig.querySelector('.arc'), margins=fig.querySelector('.margin'), border=fig.querySelector('.marginArc');
+const active=arc(a,b), reserved=[];if(left)reserved.push(arc(lo,a));if(right)reserved.push(arc(b,hi));
+fan.setAttribute('d',active+' L 0 0 Z');
+arcLine.setAttribute('d',active);
+margins.setAttribute('d',reserved.map(part=>part+' L 0 0 Z').join(' '));
+border.setAttribute('d',reserved.join(' '));
+const summary=deg(a)+' ～ '+deg(b);
+const bounds=fig.querySelector('.bounds');
+bounds.textContent=m?summary:'';
+const label=fig.querySelector('figcaption').textContent+'　'+deg(lo)+' 至 '+deg(hi)+'　默认 '+deg(z)+'　下限余量 '+deg(left)+'　上限余量 '+deg(right)+'　免罚区 '+summary;
+fig.querySelector('title').textContent=label;
+fig.querySelector('svg').setAttribute('aria-label',label);
+}
+}
+function applySize(){
+const s=Number(zoom.value), w=plots.clientWidth;
+const base=Math.min(168,w/(w<560?2:4)), width=base*s/100;
+const cols=w>=4*width-.1?4:w>=2*width-.1?2:1;
+plots.style.setProperty('--diam',Math.min(width,w)+'px');
+plots.style.setProperty('--columns',String(cols));
+$('size').textContent=s+'%';
+zoom.setAttribute('aria-valuetext',s+'%');
+}
+ratio.addEventListener('input',applyRatio);
+zoom.addEventListener('input',applySize);
+except.onchange=applyRatio;$('g1').onclick=()=>{ratio.value=5;except.checked=false;applyRatio()};
+$('reset').onclick=()=>{ratio.value=5;except.checked=true;zoom.value=100;plots.scrollTop=0;applyRatio();applySize()};
+applyRatio();applySize();
+new ResizeObserver(applySize).observe(plots);
+})()
+</script>
+</body>
+</html>
